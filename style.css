@@ -1,0 +1,37 @@
+.calculator {
+    width: 300px;
+    border: 1px solid #ccc;
+    padding: 10px;
+    border-radius: 5px;
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
+}
+.display {
+    background-color: #eee;
+    border: 1px solid #999;
+    text-align: right;
+    padding: 10px;
+    font-size: 2em;
+    margin-bottom: 10px;
+    min-height: 40px;
+}
+.buttons-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+}
+button {
+    padding: 15px;
+    font-size: 1.2em;
+    border: 1px solid #ddd;
+    cursor: pointer;
+    border-radius: 5px;
+}
+.operator {
+    background-color: #f7941b;
+    color: white;
+}
+#clear-btn {
+    grid-column: span 3; /* Make the clear button span 3 columns */
+    background-color: #cc4d4d;
+    color: white;
+}

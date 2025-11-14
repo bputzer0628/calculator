@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Functional Calculator</title>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f4f8;
+        }
+        .calculator {
+            width: 320px;
+            background-color: #ffffff;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            padding: 15px;
+        }
+        .display {
+            background-color: #36454F; /* Dark Slate Gray */
+            color: #ffffff;
+            text-align: right;
+            padding: 20px 15px;
+            font-size: 2.5em;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            overflow: hidden;
+            height: 50px;
+        }
+        .buttons-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+        button {
+            padding: 20px;
+            font-size: 1.3em;
+            border: none;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.1s, transform 0.1s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+        .digit, .decimal {
+            background-color: #e0e0e0; /* Light Gray */
+            color: #333;
+        }
+        .operator {
+            background-color: #ff9500; /* Orange */
+            color: white;
+            font-weight: bold;
+        }
+        #clear-btn {
+            grid-column: span 3;
+            background-color: #a0a0a0; /* Medium Gray for Clear */
+            color: white;
+        }
+        #equals-btn {
+            background-color: #4CAF50; /* Green */
+            color: white;
+            font-weight: bold;
+        }
+        #clear-btn:hover { background-color: #888; }
+        .digit:active, .operator:active, #equals-btn:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <!-- Display Area -->
+        <div class="display" id="calculator-display">0</div>
+
+        <div class="buttons-grid">
+
+            <!-- Utility Buttons -->
+            <button id="clear-btn" class="utility">Clear</button>
+            <button class="operator" data-operator="/">/</button>
+            
+            <!-- 7-8-9 Row -->
+            <button class="digit">7</button>
+            <button class="digit">8</button>
+            <button class="digit">9</button>
+            <button class="operator" data-operator="*">*</button>
+
+            <!-- 4-5-6 Row -->
+            <button class="digit">4</button>
+            <button class="digit">5</button>
+            <button class="digit">6</button>
+            <button class="operator" data-operator="-">-</button>
+
+            <!-- 1-2-3 Row -->
+            <button class="digit">1</button>
+            <button class="digit">2</button>
+            <button class="digit">3</button>
+            <button class="operator" data-operator="+">+</button>
+
+            <!-- 0-.-= Row -->
+            <button class="digit">0</button>
+            <button class="digit decimal">.</button>
+            <button id="equals-btn">=</button>
+        </div>
+    </div>
+
+    <script>
+        // ===========================================
+        // 1. STATE MANAGEMENT VARIABLES
+        // ===========================================
+        let firstOperand = null; 
+        let currentOperator = null;     
+        let waitingForSecondOperand = false; 
+        let currentDisplayValue = '0'; 
+
+        // Removed the initial 'display' constant to prevent scoping issues.
+
+        // ===========================================
+        // 2. ARITHMETIC FUNCTIONS
+        // ===========================================
+        const add = (a, b) => a + b;
+        const subtract = (a, b) => a - b;
+        const multiply = (a, b) => a * b;
+        
+        // Safe division function
+        const safeDivide = (a, b) => {
+            if (b === 0) {
+                // Return a non-numeric string for display handling
+                return "ERR: Div by 0";
+            }
+            return a / b;
+        };
+
+        /**
+         * The controller function that calls the correct arithmetic function.
+         */
+        function operate(operator, num1, num2) {
+            switch (operator) {
+                case '+': return add(num1, num2);
+                case '-': return subtract(num1, num2);
+                case '*': return multiply(num1, num2);
+                case '/': return safeDivide(num1, num2);
+                default: return null;
+            }
+        }
+
+
+        // ===========================================
+        // 3. DIGIT/DISPLAY HANDLERS
+        // ===========================================
+        
+        /**
+         * Handles digit and decimal button clicks.
+         */
+        function inputDigit(digit) {
+            // DEBUG: Log the input received
+            console.log(`InputDigit received: ${digit}. Current state: ${currentDisplayValue}`);
+
+            // 1. Check for error state and clear if necessary
+            if (currentDisplayValue.includes("ERR")) {
+                console.log("Error state detected, resetting calculator.");
+                resetState(); 
+            }
+
+            // 2. If waiting for the second operand, overwrite the display
+            if (waitingForSecondOperand === true) {
+                currentDisplayValue = digit;
+                waitingForSecondOperand = false;
+                updateDisplay();
+                console.log(`Starting new operand: ${currentDisplayValue}`);
+                return;
+            }
+
+            // 3. Handle '0' and decimal point logic
+            if (digit === '.') {
+                if (!currentDisplayValue.includes('.')) {
+                    currentDisplayValue += digit;
+                }
+            } else if (currentDisplayValue === '0') {
+                // Overwrite '0' if a new digit (not '.') is pressed
+                currentDisplayValue = digit;
+            } else {
+                // Standard digit appending
+                currentDisplayValue += digit;
+            }
+            
+            // 4. Update the visual display
+            updateDisplay();
+            console.log(`Updated display value: ${currentDisplayValue}`);
+        }
+
+        /**
+         * Updates the calculator's visual display with the current value.
+         * FIX: Now uses document.getElementById directly to ensure the element is found every time.
+         */
+        function updateDisplay() {
+            const display = document.getElementById('calculator-display'); // FIX implemented here
+
+            // Ensure the result is limited to prevent overflow, but keep it a string
+            const maxLength = 12;
+            let displayString = currentDisplayValue.toString();
+
+            if (displayString.length > maxLength) {
+                // Use toFixed or scientific notation for long results
+                if (displayString.includes('.')) {
+                    const [integerPart, decimalPart] = displayString.split('.');
+                    // Truncate based on total length
+                    displayString = parseFloat(currentDisplayValue).toFixed(maxLength - integerPart.length - 1);
+                } else {
+                    // Use scientific notation for large integers
+                    displayString = parseFloat(currentDisplayValue).toPrecision(8);
+                }
+            }
+            
+            if (display) {
+                display.textContent = displayString;
+            }
+        }
+
+
+        // ===========================================
+        // 4. OPERATOR HANDLERS
+        // ===========================================
+
+        /**
+         * Handles operator button clicks (+, -, *, /).
+         */
+        function handleOperator(nextOperator) {
+            // Convert current display value (string) to a number
+            const inputValue = parseFloat(currentDisplayValue);
+
+            // 1. If firstOperand is null, store the current input as the first operand
+            if (firstOperand === null) {
+                firstOperand = inputValue;
+            } 
+            
+            // 2. If an operator is already set, calculate the result immediately (chaining)
+            else if (currentOperator) {
+                const result = operate(currentOperator, firstOperand, inputValue);
+
+                // Handle division by zero error
+                if (result === "ERR: Div by 0") {
+                    currentDisplayValue = result;
+                    updateDisplay();
+                    resetState(); // Reset calculator state after error
+                    return;
+                }
+
+                // Store the result as the new first operand for chaining
+                firstOperand = result;
+                currentDisplayValue = String(result);
+                updateDisplay();
+            }
+
+            // Set the new operator and flag that we are ready for the second number
+            waitingForSecondOperand = true;
+            currentOperator = nextOperator;
+        }
+
+        /**
+         * Handles the equals button click.
+         */
+        function evaluate() {
+            // Only proceed if we have a full operation ready
+            if (firstOperand === null || currentOperator === null || waitingForSecondOperand === true) {
+                return; 
+            }
+            
+            // The current display value is the second operand
+            const secondOperand = parseFloat(currentDisplayValue);
+
+            // Perform the calculation
+            const result = operate(currentOperator, firstOperand, secondOperand);
+
+            // Handle division by zero error
+            if (result === "ERR: Div by 0") {
+                currentDisplayValue = result;
+                updateDisplay();
+                resetState(); 
+                return;
+            }
+
+            // Display the result
+            currentDisplayValue = String(result);
+            updateDisplay();
+
+            // Prepare state for the next operation
+            firstOperand = result; // The result becomes the new first operand (for continued calculation)
+            currentOperator = null; // Clear the operator
+            waitingForSecondOperand = true; // Wait for the start of a new number
+        }
+
+
+        // ===========================================
+        // 5. UTILITY HANDLERS
+        // ===========================================
+
+        /**
+         * Resets all state variables to their initial condition.
+         */
+        function resetState() {
+            firstOperand = null;
+            currentOperator = null;
+            waitingForSecondOperand = false;
+            currentDisplayValue = '0';
+            updateDisplay();
+        }
+
+
+        // ===========================================
+        // 6. INITIALIZATION (EVENT LISTENERS)
+        // ===========================================
+        
+        // Select the grid to attach delegated listeners
+        const calculator = document.querySelector('.buttons-grid');
+
+        calculator.addEventListener('click', (event) => {
+            const target = event.target;
+
+            // Ignore clicks that aren't on buttons
+            if (target.tagName !== 'BUTTON') {
+                return;
+            }
+
+            if (target.classList.contains('digit') || target.classList.contains('decimal')) {
+                inputDigit(target.textContent);
+            } else if (target.classList.contains('operator')) {
+                handleOperator(target.dataset.operator);
+            } else if (target.id === 'equals-btn') {
+                evaluate();
+            } else if (target.id === 'clear-btn') {
+                resetState();
+            }
+        });
+
+        // Initialize display content on load
+        updateDisplay(); 
+    </script>
+
+</body>
+</html>
